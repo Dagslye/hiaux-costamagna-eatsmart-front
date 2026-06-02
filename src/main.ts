@@ -29,7 +29,15 @@ interface PanierItem {
   quantite: number;
 }
 
+// DTO : structure exacte de ce qu'on envoie à la BDD pour créer une commande
+interface CommandeDTO {
+  date_commande: string;  // Format "AAAA-MM-JJ HH:mm:ss"
+  prix_total: number;
+  etat: string;
+}
+
 const API_URL = "http://localhost/robin-mathieu-api-eatsmart/articles";
+const API_URL_COMMANDES = "http://localhost/robin-mathieu-api-eatsmart/commandes";
 
 // Le panier : tableau vide au départ
 let panier: PanierItem[] = [];
@@ -73,14 +81,14 @@ function ajouterAuPanier(plat: Plat): void {
     panier.push({ plat: plat, quantite: 1 });
   }
 
-  // Besoin n°3 : afficher l'état du panier dans la console après chaque clic
+  // Besoin n°3 AT-3 : afficher l'état du panier dans la console après chaque clic
   console.log(panier);
 
-  // Besoin n°6 : mettre à jour l'affichage du panier dans l'UI
+  // Besoin n°6 AT-3 : mettre à jour l'affichage du panier dans l'UI
   afficherPanier();
 }
 
-// Besoin n°6 & 7 : met à jour le contenu du panier dans l'UI après chaque ajout
+// Besoin n°6 & 7 AT-3 : met à jour le contenu du panier dans l'UI après chaque ajout
 function afficherPanier(): void {
   const cartItems = document.querySelector<HTMLDivElement>('#cart-items');
   const totalPrix = document.querySelector<HTMLSpanElement>('#total-prix');
@@ -101,9 +109,51 @@ function afficherPanier(): void {
     </div>
   `).join('');
 
-  // Besoin n°7 : calcule et affiche le total avec 2 chiffres après la virgule
+  // Besoin n°7 AT-3 : calcule et affiche le total avec 2 chiffres après la virgule
   const total = panier.reduce((acc, item) => acc + item.plat.prix * item.quantite, 0);
   totalPrix.textContent = total.toFixed(2);
+}
+
+// Besoin n°3 AT-4 : envoie la commande à la BDD via une requête POST
+async function envoyerCommande(): Promise<void> {
+
+  // Besoin n°1 AT-4 : message console au clic
+  console.log("Bouton Valider commande cliqué");
+
+  // Besoin n°2 AT-4 : formatage de la date pour MySQL (YYYY-MM-DD HH:MM:SS)
+  const maintenant = new Date();
+  const dateMySQL = maintenant.toISOString().slice(0, 19).replace('T', ' ');
+
+  // Calcule le total du panier
+  const totalPanier = panier.reduce((acc, item) => acc + item.plat.prix * item.quantite, 0);
+
+  // Besoin n°2 AT-4 : création du payload (objet JSON) à envoyer
+  const nouvelleCommande: CommandeDTO = {
+    date_commande: dateMySQL,
+    prix_total: totalPanier,
+    etat: "en cours"
+  };
+
+  // Affiche le payload dans la console
+  console.log(nouvelleCommande);
+
+  // Besoin n°3 AT-4 : envoi du payload à l'API via fetch POST
+  try {
+    const response = await fetch(API_URL_COMMANDES, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nouvelleCommande)
+    });
+
+    if (response.ok) {
+      const resultat = await response.json();
+      console.log("Commande enregistrée avec succès, ID :", resultat.id_commande);
+    } else {
+      console.error("Erreur serveur :", response.status);
+    }
+  } catch (error) {
+    console.error("Erreur réseau :", error);
+  }
 }
 
 
@@ -147,23 +197,30 @@ async function init() {
         <div class="cart-total">
           <strong>Total : <span id="total-prix">0.00</span>€</strong>
         </div>
+        <button id="btn-valider">Valider la commande</button>
       </aside>
     </div>
   `;
 
-    // ETAPE B : maintenant que les boutons existent, on attache les listeners
-    // Besoin n°1 & 2 : récupère tous les boutons btn-order et attache un écouteur de clic
-    const tousLesBoutons = document.querySelectorAll<HTMLButtonElement>('.btn-order');
+    // ETAPE B : on attache les listeners après injection du HTML
 
+    // Listeners sur les boutons "Ajouter" (besoin n°1 & 2 AT-3)
+    const tousLesBoutons = document.querySelectorAll<HTMLButtonElement>('.btn-order');
     tousLesBoutons.forEach((btn, index) => {
       btn.addEventListener('click', () => {
-        // Besoin n°2 : affiche l'index et le nom du plat dans la console
+        // Besoin n°2 AT-3 : affiche l'index et le nom du plat dans la console
         console.log(`Bouton n°${index} cliqué ! Plat : ${menu[index].nom}`);
-
-        // Ajoute le plat au panier via l'index du bouton
         ajouterAuPanier(menu[index]);
       });
     });
+
+    // valider la commande
+    const btnValider = document.querySelector<HTMLButtonElement>('#btn-valider');
+    if (btnValider) {
+      btnValider.addEventListener('click', () => {
+        envoyerCommande();
+      });
+    }
   }
 }
 
